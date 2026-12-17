@@ -12,8 +12,16 @@ cat >"$test_root/bin/herdr-logbook" <<'EOF'
 EOF
 cat >"$test_root/herdr" <<'EOF'
 #!/usr/bin/env bash
+if [ "${1:-}" = "workspace" ] && [ "${2:-}" = "list" ]; then
+	printf '%s' "${HERDR_WORKSPACE_LIST:-}"
+	exit 0
+fi
 if [ "${1:-}" = "pane" ] && [ "${2:-}" = "list" ]; then
-	printf '%s' "${HERDR_PANE_LIST:-}"
+	if [ "${3:-}" = "--workspace" ]; then
+		eval "printf '%s' \"\${HERDR_PANE_LIST_$4:-}\""
+	else
+		printf '%s' "${HERDR_PANE_LIST:-}"
+	fi
 	exit 0
 fi
 printf '%s\n' "$@" >"$HERDR_ARGS_FILE"
@@ -25,6 +33,10 @@ invoke() {
 	local output="$test_root/$entrypoint.args"
 	: >"$output"
 	HERDR_ARGS_FILE="$output" \
+		HERDR_WORKSPACE_ID="${WORKSPACE_ID:-}" \
+		HERDR_WORKSPACE_LIST="${WORKSPACE_LIST:-}" \
+		HERDR_PANE_LIST_w1="${PANES_W1:-}" \
+		HERDR_PANE_LIST_w2="${PANES_W2:-}" \
 		HERDR_PANE_LIST="${2:-}" \
 		HERDR_BIN_PATH="$test_root/herdr" \
 		HERDR_PLUGIN_ROOT="$test_root" \
@@ -40,6 +52,26 @@ capture="$(invoke capture)"
 hub_close="$(invoke hub "$hub_focused")"
 hub_focus="$(invoke hub "$hub_unfocused")"
 capture_untouched="$(invoke capture "$hub_focused")"
+
+# A hub open in workspace w1 must not stop the shortcut from opening one in w2.
+hub_in_w1='{"id":"cli:pane:list","result":{"panes":[{"cwd":"/work","focused":true,"label":"Herdr Logbook","pane_id":"w1:pF","revision":0,"scroll":{"offset_from_bottom":0}}],"type":"pane_list"}}'
+w2_focused='{"id":"cli:workspace:list","result":{"type":"workspace_list","workspaces":[{"active_tab_id":"w1:t1","agent_status":"idle","focused":false,"label":"one","number":1,"pane_count":2,"tab_count":1,"tokens":{},"workspace_id":"w1"},{"active_tab_id":"w2:t1","agent_status":"idle","focused":true,"label":"two","number":2,"pane_count":1,"tab_count":1,"tokens":{},"workspace_id":"w2"}]}}'
+hub_other_env="$(WORKSPACE_ID=w2 PANES_W1="$hub_in_w1" invoke hub "$hub_in_w1")"
+hub_other_focused="$(WORKSPACE_LIST="$w2_focused" PANES_W1="$hub_in_w1" invoke hub "$hub_in_w1")"
+hub_same_env="$(WORKSPACE_ID=w1 PANES_W1="$hub_in_w1" invoke hub "$hub_in_w1")"
+expected_open="plugin pane open --plugin herdr-logbook --entrypoint hub --placement split --focus --direction right"
+[ "$hub_other_env" = "$expected_open" ] || {
+	echo "a hub in another workspace must not block opening one here (env): $hub_other_env" >&2
+	exit 1
+}
+[ "$hub_other_focused" = "$expected_open" ] || {
+	echo "a hub in another workspace must not block opening one here (focused workspace): $hub_other_focused" >&2
+	exit 1
+}
+[ "$hub_same_env" = "plugin pane close w1:pF" ] || {
+	echo "a focused hub in this workspace must still close: $hub_same_env" >&2
+	exit 1
+}
 
 [ "$hub" = "plugin pane open --plugin herdr-logbook --entrypoint hub --placement split --focus --direction right" ] || {
 	echo "unexpected hub arguments: $hub" >&2

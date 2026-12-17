@@ -4,6 +4,10 @@ All notable changes will be documented here. The project has not published a sta
 
 ## Unreleased
 
+- The Hub shortcut now looks only at the current workspace (issue #26). A Hub
+  open in another workspace no longer gets focused or closed from here, so the
+  shortcut opens a Hub in the workspace you are in.
+
 ## v0.0.13 — 2026-08-27
 
 Follow-ups from discussion #18: the list-title repro and the two smaller

@@ -17,7 +17,22 @@ fi
 # ponytail: matched on the pane label because `herdr pane list` reports no plugin id;
 # an unparseable listing just falls through to opening a pane, as before.
 pane_ids() { sed -n 's/.*"pane_id":"\([^"]*\)".*/\1/p'; }
-open_panes="$("$herdr_bin" pane list 2>/dev/null |
+# Only panes in the caller's workspace count, so the hub opens here even when another workspace has one.
+# shortcut: without HERDR_WORKSPACE_ID the focused workspace is read from its active_tab_id ("w1:t1"),
+# because the listing nests objects; an unknown workspace falls back to listing every pane.
+workspace="${HERDR_WORKSPACE_ID:-}"
+if [ -z "$workspace" ]; then
+  workspace="$("$herdr_bin" workspace list 2>/dev/null |
+    tr '{' '\n' |
+    grep -F '"focused":true' |
+    sed -n 's/.*"active_tab_id":"\([^":]*\):.*/\1/p' |
+    head -n 1 || true)"
+fi
+set -- pane list
+if [ -n "$workspace" ]; then
+  set -- "$@" --workspace "$workspace"
+fi
+open_panes="$("$herdr_bin" "$@" 2>/dev/null |
   tr '{' '\n' |
   grep -F "\"label\":\"$label\"" || true)"
 if [ -n "$open_panes" ]; then

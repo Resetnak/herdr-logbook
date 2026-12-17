@@ -12,9 +12,22 @@ $LogbookBin = Join-Path $PluginRoot 'bin\herdr-logbook.exe'
 $Label = if ($Entrypoint -like 'hub*') { 'Herdr Logbook' } else { 'Capture Logbook' }
 
 # Toggle: focus the pane this entrypoint already owns, and close it once it has focus.
+# Only panes in the caller's workspace count, so the hub opens here even when another workspace has one.
+$Workspace = $env:HERDR_WORKSPACE_ID
+if (-not $Workspace) {
+    try {
+        $Workspace = ((& $HerdrBin workspace list | ConvertFrom-Json).result.workspaces |
+            Where-Object { $_.focused } | Select-Object -First 1).workspace_id
+    } catch {
+        $Workspace = $null
+    }
+}
+$ListArguments = @('pane', 'list')
+if ($Workspace) { $ListArguments += @('--workspace', $Workspace) }
+
 $OpenPanes = @()
 try {
-    $PaneList = (& $HerdrBin pane list | ConvertFrom-Json)
+    $PaneList = (& $HerdrBin @ListArguments | ConvertFrom-Json)
     $OpenPanes = @($PaneList.result.panes | Where-Object { $_.label -eq $Label })
 } catch {
     $OpenPanes = @()
