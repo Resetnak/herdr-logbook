@@ -513,3 +513,56 @@ func TestFormatMarkdown_Empty(t *testing.T) {
 		t.Error("Should not contain '### ⚡ Currently Working On'")
 	}
 }
+
+// Issue #24: one standup across every project instead of one scope at a time.
+func TestCollectAll_MergesStores(t *testing.T) {
+	day := time.Now().Format("2006-01-02")
+	writeStore := func(t *testing.T, note, task string) string {
+		t.Helper()
+		root := t.TempDir()
+		if err := os.MkdirAll(filepath.Join(root, "inbox"), 0755); err != nil {
+			t.Fatal(err)
+		}
+		inbox := "## " + day + " 09:00\n\n" + note + "\n"
+		if err := os.WriteFile(filepath.Join(root, "inbox", "m.md"), []byte(inbox), 0644); err != nil {
+			t.Fatal(err)
+		}
+		if task != "" {
+			if err := os.WriteFile(filepath.Join(root, "now.md"), []byte("## Current task\n\n"+task+"\n"), 0644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return root
+	}
+	api := writeStore(t, "Task done: Rotate tokens", "Ship the token change")
+	web := writeStore(t, "Fixed the login form", "")
+
+	report, err := CollectAll([]Store{{Root: api, Project: "api"}, {Root: web, Project: "web"}}, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !report.AllProjects || len(report.Items) != 2 {
+		t.Fatalf("report = all %v, %d items; want all, 2 items", report.AllProjects, len(report.Items))
+	}
+	if report.Heatmap[len(report.Heatmap)-1].Count != 2 || report.Streak != 1 {
+		t.Fatalf("today counts %d (streak %d), want 2 (1)", report.Heatmap[len(report.Heatmap)-1].Count, report.Streak)
+	}
+	if report.CurrentTask != "Ship the token change (api)" {
+		t.Fatalf("current task = %q", report.CurrentTask)
+	}
+	text := FormatMarkdown(report)
+	for _, want := range []string{"(all projects)", "- Task done: Rotate tokens (api)", "- Fixed the login form (web)", "- Ship the token change (api)"} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("standup missing %q:\n%s", want, text)
+		}
+	}
+
+	// One store keeps the single-project output: no project label on its own items.
+	single, err := Collect(api, "api", "main", 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if text := FormatMarkdown(single); strings.Contains(text, "(api)") || strings.Contains(text, "all projects") {
+		t.Fatalf("single-project standup changed:\n%s", text)
+	}
+}

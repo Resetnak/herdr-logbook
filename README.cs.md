@@ -140,6 +140,7 @@ Vše je čistý Markdown, takže na kterýkoli z těchto nástrojů můžete kdy
 | :--- | :--- |
 | `y` | **Zkopírovat standup v Markdownu** do systémové schránky |
 | `t` | Přepnout časový rozsah (dnes / tento týden) |
+| `a` | Přepnout rozsah (tento projekt / všechny projekty) |
 | `j` / `k` nebo `↑` / `↓` | Posun obsahem přehledu |
 | `Esc` | Zpět do Hubu |
 
@@ -332,10 +333,11 @@ Vygeneruje standup report z toho, co máte zaznamenané — úkoly (včetně dob
 ```bash
 herdr-logbook digest                     # dnešní standup (Markdown)
 herdr-logbook digest --days 7            # tento týden
+herdr-logbook digest --all               # jeden standup přes všechny projekty
 herdr-logbook digest --json              # strukturovaný JSON pro skriptování
 ```
 
-V TUI stiskněte `s` pro vizuální přehled s mapou aktivity ve stylu GitHubu, pak `y` pro zkopírování standupu do schránky.
+V TUI stiskněte `s` pro vizuální přehled s mapou aktivity ve stylu GitHubu, pak `y` pro zkopírování standupu do schránky. `a` přepíná mezi tímto projektem a všemi projekty, u každé položky je pak uvedený její projekt.
 
 <p align="center">
   <img src="assets/digest.gif" alt="Přehled aktivity v Logbooku: čtyřtýdenní mapa aktivity se odkrývá po sloupcích, pod ní standup se splněnými úkoly a rozhodnutími" width="820">

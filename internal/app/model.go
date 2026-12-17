@@ -42,7 +42,9 @@ type SearchLoadFunc func() ([]searchindex.Entry, error)
 type AuthorFunc func(kind, title string) (string, []Note, error)
 type EditFunc func(note Note) tea.Cmd
 type DeleteFunc func(note Note) (string, []Note, error)
-type DigestFunc func(days int) (digest.DigestReport, error)
+
+// DigestFunc loads the standup for the last days; all merges every registered project.
+type DigestFunc func(days int, all bool) (digest.DigestReport, error)
 
 type searchLoadedMsg struct {
 	entries []searchindex.Entry
@@ -169,6 +171,7 @@ type HubModel struct {
 	uiTheme          string
 	digest           bool
 	digestDays       int
+	digestAll        bool
 	digestReport     digest.DigestReport
 	digestErr        string
 	digestLoading    bool
@@ -949,9 +952,9 @@ func (m HubModel) busy() bool {
 func (m *HubModel) startDigestCmd() tea.Cmd {
 	m.digestLoading = true
 	m.digestStagger = 1
-	digestFn, days := m.digestFn, m.digestDays
+	digestFn, days, all := m.digestFn, m.digestDays, m.digestAll
 	return tea.Batch(m.spinner.Tick, func() tea.Msg {
-		report, err := digestFn(days)
+		report, err := digestFn(days, all)
 		return digestLoadedMsg{report: report, err: err}
 	})
 }
@@ -1421,6 +1424,12 @@ func (m HubModel) updateDigest(message tea.Msg) (tea.Model, tea.Cmd) {
 				return m, m.flash("✓ Standup copied to clipboard")
 			}
 			return m, nil
+		case "a":
+			m.digestAll = !m.digestAll
+			if m.digestFn != nil {
+				return m, m.startDigestCmd()
+			}
+			return m, nil
 		case "t":
 			if m.digestDays == 1 {
 				m.digestDays = 7
@@ -1460,8 +1469,12 @@ func (m HubModel) digestView() string {
 	if m.digestDays == 7 {
 		rangeLabel = "Today"
 	}
+	scopeLabel := "All projects"
+	if m.digestAll {
+		scopeLabel = "This project"
+	}
 	keyHint := lipgloss.NewStyle().Faint(true).Render(
-		"[y] Copy Markdown · [t] " + rangeLabel + " · [Esc] Back to Hub",
+		"[y] Copy Markdown · [t] " + rangeLabel + " · [a] " + scopeLabel + " · [Esc] Back to Hub",
 	)
 
 	content := body.String() + "\n" + keyHint
@@ -1494,6 +1507,9 @@ func (m *HubModel) refreshDigestViewport() {
 	rangeLabel := "Today"
 	if m.digestDays == 7 {
 		rangeLabel = "This Week"
+	}
+	if m.digestAll {
+		rangeLabel += ", All Projects"
 	}
 	content.WriteString(titleStyle.Render("📝 Standup Summary — "+rangeLabel) + "\n\n")
 

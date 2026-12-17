@@ -424,6 +424,36 @@ func TestRunDigestReportsTodaysActivity(t *testing.T) {
 	}
 }
 
+func TestRunDigestAllMergesProjects(t *testing.T) {
+	api, web := t.TempDir(), t.TempDir()
+	env := map[string]string{"HERDR_PLUGIN_STATE_DIR": t.TempDir(), "HERDR_PLUGIN_CONFIG_DIR": t.TempDir()}
+	getenv := func(key string) string { return env[key] }
+	logbook := func(stdin string, args ...string) (int, string, string) {
+		var stdout, stderr bytes.Buffer
+		code := run(args, getenv, strings.NewReader(stdin), &stdout, &stderr)
+		return code, stdout.String(), stderr.String()
+	}
+	for repo, note := range map[string]string{api: "Rotated the signing tokens\n", web: "Fixed the login form\n"} {
+		if code, _, stderr := logbook(note, "capture", "--stdin", "--project-root", repo); code != 0 {
+			t.Fatalf("capture code = %d, stderr = %q", code, stderr)
+		}
+	}
+
+	code, stdout, stderr := logbook("", "digest", "--project-root", api)
+	if code != 0 || strings.Contains(stdout, "Fixed the login form") {
+		t.Fatalf("plain digest must stay on one project (code %d, stderr %q):\n%s", code, stderr, stdout)
+	}
+	code, stdout, stderr = logbook("", "digest", "--project-root", api, "--all")
+	if code != 0 {
+		t.Fatalf("digest --all code = %d, stderr = %q", code, stderr)
+	}
+	for _, want := range []string{"(all projects)", "Rotated the signing tokens (", "Fixed the login form ("} {
+		if !strings.Contains(stdout, want) {
+			t.Fatalf("digest --all missing %q:\n%s", want, stdout)
+		}
+	}
+}
+
 func TestRunNowRejectsHeadingsAndEmptyInput(t *testing.T) {
 	repo := t.TempDir()
 	env := map[string]string{"HERDR_PLUGIN_STATE_DIR": t.TempDir(), "HERDR_PLUGIN_CONFIG_DIR": t.TempDir()}

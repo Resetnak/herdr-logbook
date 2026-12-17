@@ -149,6 +149,7 @@ Everything is plain Markdown, so you can migrate to — or combine with — any 
 | :--- | :--- |
 | `y` | **Copy standup Markdown** to system clipboard |
 | `t` | Toggle time range (today / this week) |
+| `a` | Toggle scope (this project / all projects) |
 | `j` / `k` or `↑` / `↓` | Scroll digest content |
 | `Esc` | Return to Hub |
 
@@ -332,10 +333,11 @@ Generate a standup report from your logged activity — tasks (with how long eac
 ```bash
 herdr-logbook digest                     # today's standup (Markdown)
 herdr-logbook digest --days 7            # this week
+herdr-logbook digest --all               # one standup across all projects
 herdr-logbook digest --json              # structured JSON for scripting
 ```
 
-Inside the TUI, press `s` to see the visual digest with a GitHub-style activity heatmap, then `y` to copy the standup Markdown to your clipboard.
+Inside the TUI, press `s` to see the visual digest with a GitHub-style activity heatmap, then `y` to copy the standup Markdown to your clipboard. `a` switches between this project and all projects, each item labelled with its project.
 
 <p align="center">
   <img src="assets/digest.gif" alt="The Logbook digest view: a four-week activity heatmap reveals a column at a time, followed by a standup summary of completed tasks and decisions" width="820">

@@ -1208,7 +1208,7 @@ func TestInitBlinksTheCursorWhenTheModalIsAlreadyOpen(t *testing.T) {
 // The digest opens before its store scan finishes, so both the loading state
 // and a failed scan need a view of their own.
 func TestDigestViewShowsLoadingThenError(t *testing.T) {
-	model := NewHub(nil, "api", "main", "central").WithDigest(func(int) (digest.DigestReport, error) {
+	model := NewHub(nil, "api", "main", "central").WithDigest(func(int, bool) (digest.DigestReport, error) {
 		return digest.DigestReport{}, errors.New("store is unreadable")
 	})
 	model, _ = updateHub(model, tea.WindowSizeMsg{Width: 120, Height: 30})
@@ -1231,7 +1231,7 @@ func TestDigestViewShowsLoadingThenError(t *testing.T) {
 
 func TestDigestViewLoadsRendersAndTogglesRange(t *testing.T) {
 	var requested []int
-	model := NewHub(nil, "api", "main", "central").WithDigest(func(days int) (digest.DigestReport, error) {
+	model := NewHub(nil, "api", "main", "central").WithDigest(func(days int, _ bool) (digest.DigestReport, error) {
 		requested = append(requested, days)
 		return digest.DigestReport{
 			Generated: time.Now(),
@@ -1283,6 +1283,33 @@ func TestDigestViewLoadsRendersAndTogglesRange(t *testing.T) {
 	}
 	if len(requested) != 2 || requested[0] != 1 || requested[1] != 7 {
 		t.Fatalf("digest requested days = %v, want [1 7]", requested)
+	}
+}
+
+func TestDigestViewTogglesAllProjects(t *testing.T) {
+	var requested []bool
+	model := NewHub(nil, "api", "main", "central").WithDigest(func(days int, all bool) (digest.DigestReport, error) {
+		requested = append(requested, all)
+		return digest.DigestReport{Generated: time.Now(), Days: days, AllProjects: all}, nil
+	})
+	model, _ = updateHub(model, tea.WindowSizeMsg{Width: 120, Height: 30})
+	model, command := updateHub(model, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("s")})
+	model, _ = updateHub(model, runFor[digestLoadedMsg](t, command))
+	if !strings.Contains(model.View(), "[a] All projects") {
+		t.Fatalf("digest hint should offer all projects:\n%s", model.View())
+	}
+
+	model, command = updateHub(model, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("a")})
+	if command == nil {
+		t.Fatal("a did not reload the digest")
+	}
+	model, _ = updateHub(model, runFor[digestLoadedMsg](t, command))
+	view := model.View()
+	if !strings.Contains(view, "All Projects") || !strings.Contains(view, "[a] This project") {
+		t.Fatalf("a did not switch to all projects:\n%s", view)
+	}
+	if len(requested) != 2 || requested[0] || !requested[1] {
+		t.Fatalf("digest requested all = %v, want [false true]", requested)
 	}
 }
 

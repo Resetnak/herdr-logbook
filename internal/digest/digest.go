@@ -61,11 +61,32 @@ type DigestReport struct {
 	Branch      string
 	Heatmap     []DayActivity
 	Streak      int
+	// AllProjects marks a report merged from every registered store; each item
+	// then names its project.
+	AllProjects bool `json:"all_projects,omitempty"`
+}
+
+// Store is one memory store to read: its root and the project name shown for it.
+type Store struct {
+	Root    string
+	Project string
 }
 
 // Collect reads one store (inbox, decisions, now.md) and reports the activity
 // of the last `days` calendar days plus a four-week heatmap of everything.
 func Collect(storeRoot, projectName, branch string, days int) (DigestReport, error) {
+	return collect([]Store{{Root: storeRoot, Project: projectName}}, projectName, branch, days)
+}
+
+// CollectAll merges several stores into one standup: items from every store,
+// one heatmap and streak over all of them, and each store's current task.
+func CollectAll(stores []Store, days int) (DigestReport, error) {
+	report, err := collect(stores, "", "", days)
+	report.AllProjects = true
+	return report, err
+}
+
+func collect(stores []Store, projectName, branch string, days int) (DigestReport, error) {
 	if days < 1 {
 		days = 1
 	}
@@ -83,15 +104,31 @@ func Collect(storeRoot, projectName, branch string, days int) (DigestReport, err
 		}
 	}
 
-	for _, path := range markdownFiles(filepath.Join(storeRoot, "inbox")) {
-		for _, item := range parseInboxFile(path, projectName) {
-			record(item)
+	var currentTasks []string
+	for _, store := range stores {
+		for _, path := range markdownFiles(filepath.Join(store.Root, "inbox")) {
+			for _, item := range parseInboxFile(path, store.Project) {
+				record(item)
+			}
 		}
-	}
-	for _, path := range markdownFiles(filepath.Join(storeRoot, "decisions")) {
-		if item, ok := parseDecisionFile(path, projectName); ok {
-			record(item)
+		for _, path := range markdownFiles(filepath.Join(store.Root, "decisions")) {
+			if item, ok := parseDecisionFile(path, store.Project); ok {
+				record(item)
+			}
 		}
+		task := parseNowFile(filepath.Join(store.Root, "now.md"))
+		if task == "" {
+			continue
+		}
+		if len(stores) > 1 {
+			// Name the project on the task's first line; later lines are its detail.
+			first, rest, hasRest := strings.Cut(task, "\n")
+			task = first + " (" + store.Project + ")"
+			if hasRest {
+				task += "\n" + rest
+			}
+		}
+		currentTasks = append(currentTasks, task)
 	}
 
 	sort.Slice(items, func(i, j int) bool { return items[i].Time.After(items[j].Time) })
@@ -100,7 +137,7 @@ func Collect(storeRoot, projectName, branch string, days int) (DigestReport, err
 		Generated:   now,
 		Days:        days,
 		Items:       items,
-		CurrentTask: parseNowFile(filepath.Join(storeRoot, "now.md")),
+		CurrentTask: strings.Join(currentTasks, "\n"),
 		Project:     projectName,
 		Branch:      branch,
 		Streak:      calculateStreak(counts, now),
@@ -116,7 +153,11 @@ func Collect(storeRoot, projectName, branch string, days int) (DigestReport, err
 func FormatMarkdown(report DigestReport) string {
 	var sb strings.Builder
 	dateStr := report.Generated.Format("2006-01-02")
-	sb.WriteString(fmt.Sprintf("## Standup — %s\n\n", dateStr))
+	if report.AllProjects {
+		sb.WriteString(fmt.Sprintf("## Standup — %s (all projects)\n\n", dateStr))
+	} else {
+		sb.WriteString(fmt.Sprintf("## Standup — %s\n\n", dateStr))
+	}
 
 	var completed, decisions []ActivityItem
 	for _, item := range report.Items {
@@ -131,7 +172,7 @@ func FormatMarkdown(report DigestReport) string {
 		sb.WriteString("### ✅ Completed\n")
 		for _, item := range completed {
 			proj := ""
-			if item.Project != "" && item.Project != report.Project {
+			if item.Project != "" && (report.AllProjects || item.Project != report.Project) {
 				proj = fmt.Sprintf(" (%s)", item.Project)
 			}
 			if item.Kind == "task" {
@@ -154,7 +195,7 @@ func FormatMarkdown(report DigestReport) string {
 		sb.WriteString("### 🏗️ Decisions\n")
 		for _, item := range decisions {
 			proj := ""
-			if item.Project != "" && item.Project != report.Project {
+			if item.Project != "" && (report.AllProjects || item.Project != report.Project) {
 				proj = fmt.Sprintf(" (%s)", item.Project)
 			}
 			sb.WriteString(fmt.Sprintf("- ADR: %s%s\n", item.Summary, proj))

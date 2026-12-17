@@ -189,6 +189,7 @@ Capture / Authoring Modal:
 Digest View:
   y    copy standup Markdown to clipboard
   t    toggle today / this week
+  a    toggle this project / all projects
   Esc  back to hub`)
 }
 
@@ -489,8 +490,8 @@ func runTUI(args []string, getenv func(string) string, stdin io.Reader, stdout, 
 	if previewStyle == "" || previewStyle == "auto" {
 		previewStyle = detectGlamourStyle(stdout)
 	}
-	digestReport := func(days int) (digest.DigestReport, error) {
-		return digest.Collect(state.Layout.Root, state.Project.Name, state.Project.Branch, days)
+	digestReport := func(days int, all bool) (digest.DigestReport, error) {
+		return collectDigest(state, days, all)
 	}
 	model := app.NewHub(notes, state.Project.Name, state.Project.Branch, state.Layout.Mode).
 		WithView(effectiveView).
@@ -920,6 +921,7 @@ func runDigest(args []string, getenv func(string) string, stdout, stderr io.Writ
 	cwd := flags.String("cwd", "", "fallback working directory")
 	days := flags.Int("days", 1, "number of days to include (default 1)")
 	jsonOutput := flags.Bool("json", false, "output as JSON")
+	all := flags.Bool("all", false, "merge every registered project into one standup")
 	if code, ok := parseFlags(flags, args, stderr); !ok {
 		return code
 	}
@@ -931,7 +933,7 @@ func runDigest(args []string, getenv func(string) string, stdout, stderr io.Writ
 		fmt.Fprintln(stderr, failure.err)
 		return failure.code
 	}
-	report, err := digest.Collect(state.Layout.Root, state.Project.Name, state.Project.Branch, *days)
+	report, err := collectDigest(state, *days, *all)
 	if err != nil {
 		fmt.Fprintln(stderr, err)
 		return 1
@@ -945,6 +947,23 @@ func runDigest(args []string, getenv func(string) string, stdout, stderr io.Writ
 	}
 	fmt.Fprint(stdout, digest.FormatMarkdown(report))
 	return 0
+}
+
+// collectDigest reads this project's store, or with all every store search
+// covers (registered projects, this one, and the global store).
+func collectDigest(state coreState, days int, all bool) (digest.DigestReport, error) {
+	if !all {
+		return digest.Collect(state.Layout.Root, state.Project.Name, state.Project.Branch, days)
+	}
+	stores, _, _, err := indexStores(state)
+	if err != nil {
+		return digest.DigestReport{}, err
+	}
+	digestStores := make([]digest.Store, 0, len(stores))
+	for _, store := range stores {
+		digestStores = append(digestStores, digest.Store{Root: store.Root, Project: store.ProjectName})
+	}
+	return digest.CollectAll(digestStores, days)
 }
 
 // parseFlags parses a subcommand's flags and returns the exit code to use when
@@ -1371,5 +1390,5 @@ func waitForClose(reader io.Reader, timeout, grace time.Duration) {
 }
 
 func printUsage(writer io.Writer) {
-	fmt.Fprintln(writer, "usage: herdr-logbook tui | capture | decision | now [TASK] | digest [--days N] [--json] | search QUERY [--json] | init | paths | doctor [--json] | index rebuild | keybinds | compatibility [--wait] | resolve-cwd | version")
+	fmt.Fprintln(writer, "usage: herdr-logbook tui | capture | decision | now [TASK] | digest [--days N] [--all] [--json] | search QUERY [--json] | init | paths | doctor [--json] | index rebuild | keybinds | compatibility [--wait] | resolve-cwd | version")
 }

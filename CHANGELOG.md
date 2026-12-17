@@ -4,6 +4,11 @@ All notable changes will be documented here. The project has not published a sta
 
 ## Unreleased
 
+- One standup across every project (issue #24): `digest --all`, and `a` in the
+  digest view, merge all registered projects and the global store. Each item
+  names its project, the heatmap and streak count all of them, and each
+  project's current task is listed.
+
 ## v0.0.13 — 2026-08-27
 
 Follow-ups from discussion #18: the list-title repro and the two smaller
