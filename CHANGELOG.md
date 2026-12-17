@@ -4,6 +4,11 @@ All notable changes will be documented here. The project has not published a sta
 
 ## Unreleased
 
+## v0.0.15 — 2026-12-18
+
+Fixes from an audit of the plugin. The most important one: deleting from the Hub
+could remove a different note than the one the dialog named.
+
 - Deleting from the Hub removes the note the dialog named. A search refresh that
   reordered the list while the dialog was open made `y` delete whichever note
   then sat at the same row.
