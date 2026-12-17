@@ -4,6 +4,13 @@ All notable changes will be documented here. The project has not published a sta
 
 ## Unreleased
 
+- The open shortcut works from a second workspace. The toggle matched the pane
+  label across every workspace, so with the Hub open in one workspace the
+  shortcut in another only focused or closed that pane and never opened a new
+  one. The toggle now looks at the current workspace only; a Hub open in
+  another workspace is closed and reopened where you are. Needs
+  `HERDR_WORKSPACE_ID`; without it the old behaviour applies. `open.ps1` has
+  the same change but is untested.
 - `digest --all` reports across every registered project, grouped by project;
   `--sort time` gives one newest-first list with each line tagged by project.
   `--json` carries each project's report plus a combined one (summed heatmap,
