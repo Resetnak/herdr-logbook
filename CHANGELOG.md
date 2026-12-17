@@ -4,6 +4,12 @@ All notable changes will be documented here. The project has not published a sta
 
 ## Unreleased
 
+## v0.0.14 — 2026-12-18
+
+Both changes come from desai10, who reported issues #24 and #26 and then fixed
+them (#25, #27). This release also builds with Go 1.26.12, which carries the
+standard-library security fixes govulncheck asked for.
+
 - The open shortcut works from a second workspace. The toggle matched the pane
   label across every workspace, so with the Hub open in one workspace the
   shortcut in another only focused or closed that pane and never opened a new
@@ -19,6 +25,8 @@ All notable changes will be documented here. The project has not published a sta
   other project) with the heatmap and summary following, and `o` switches the
   all-projects summary between grouped and time-sorted. `y` copies the visible
   scope.
+- Built with Go 1.26.12 (`go.mod`), for the `encoding/xml`, `net/url` and
+  `net/http` fixes reported by govulncheck.
 
 ## v0.0.13 — 2026-08-27
 
