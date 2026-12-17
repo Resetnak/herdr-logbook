@@ -165,31 +165,34 @@ type HubModel struct {
 	editFn           EditFunc
 	deleteFn         DeleteFunc
 	confirmingDelete bool
-	twoPane          bool
-	previewRenderer  *glamour.TermRenderer
-	previewWidth     int
-	previewCache     string
-	previewKey       previewCacheKey
-	glamourStyle     string
-	flashMsg         string
-	flashTick        int
-	flashStep        int
-	scopeWidth       int
-	showBranch       bool
-	uiTheme          string
-	digest           bool
-	digestDays       int
-	digestReport     digest.DigestReport
-	digestErr        string
-	digestLoading    bool
-	digestStagger    int
-	digestFn         DigestFunc
-	digestAllFn      DigestAllFunc
-	digestMulti      digest.MultiReport
-	digestScope      int
-	digestByTime     bool
-	digestViewport   viewport.Model
-	spinner          spinner.Model
+	// pendingDelete is the note the dialog named when it opened. A search refresh can reorder
+	// the list under the open dialog, so "y" must not look the selection up again.
+	pendingDelete   Note
+	twoPane         bool
+	previewRenderer *glamour.TermRenderer
+	previewWidth    int
+	previewCache    string
+	previewKey      previewCacheKey
+	glamourStyle    string
+	flashMsg        string
+	flashTick       int
+	flashStep       int
+	scopeWidth      int
+	showBranch      bool
+	uiTheme         string
+	digest          bool
+	digestDays      int
+	digestReport    digest.DigestReport
+	digestErr       string
+	digestLoading   bool
+	digestStagger   int
+	digestFn        DigestFunc
+	digestAllFn     DigestAllFunc
+	digestMulti     digest.MultiReport
+	digestScope     int
+	digestByTime    bool
+	digestViewport  viewport.Model
+	spinner         spinner.Model
 }
 
 // previewCacheKey holds everything the rendered Markdown depends on. Content is
@@ -1226,6 +1229,7 @@ func (m HubModel) beginDelete() (HubModel, tea.Cmd) {
 		return m, m.flash("Delete is unavailable")
 	}
 	m.confirmingDelete = true
+	m.pendingDelete = note
 	return m, nil
 }
 
@@ -1248,8 +1252,8 @@ func (m HubModel) updateDeleteConfirm(message tea.Msg) (tea.Model, tea.Cmd) {
 		if m.saving {
 			return m, nil
 		}
-		note, ok := m.selectedNote()
-		if !ok {
+		note := m.pendingDelete
+		if note.Path == "" {
 			m.confirmingDelete = false
 			return m, nil
 		}
@@ -1267,7 +1271,8 @@ func (m HubModel) updateDeleteConfirm(message tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 func (m HubModel) deleteConfirmView() string {
-	note, ok := m.selectedNote()
+	note := m.pendingDelete
+	ok := note.Path != ""
 	title := "this note"
 	if ok {
 		title = listTitle(note)

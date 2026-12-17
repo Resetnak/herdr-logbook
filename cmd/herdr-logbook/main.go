@@ -24,6 +24,7 @@ import (
 	"github.com/Resetnak/herdr-logbook/internal/editor"
 	"github.com/Resetnak/herdr-logbook/internal/herdr"
 	searchindex "github.com/Resetnak/herdr-logbook/internal/index"
+	md "github.com/Resetnak/herdr-logbook/internal/markdown"
 	"github.com/Resetnak/herdr-logbook/internal/nowfile"
 	"github.com/Resetnak/herdr-logbook/internal/project"
 	"github.com/Resetnak/herdr-logbook/internal/storage"
@@ -248,7 +249,8 @@ func indexStores(state coreState) (stores []searchindex.Store, cachePath, lockPa
 	}
 	stores = make([]searchindex.Store, 0, len(registry.Projects)+1)
 	for _, record := range registry.Projects {
-		stores = append(stores, searchindex.Store{ProjectID: record.ID, ProjectName: record.Name, Root: record.StorePath})
+		// Registry rows written before names were cleaned can still hold escapes.
+		stores = append(stores, searchindex.Store{ProjectID: record.ID, ProjectName: md.StripTerminalControl(record.Name), Root: record.StorePath})
 	}
 	// A project is only registered after its first write, so a read-only command
 	// (search) in a fresh project would otherwise find none of its own notes.
@@ -894,7 +896,12 @@ func setNowTask(state coreState, task string) (string, error) {
 		// read. The archive still runs before the overwrite: a failed overwrite
 		// duplicates a journal entry instead of losing one.
 		if previous != "" {
-			request, err := buildCaptureRequest(state, "Task done: "+previous, false, false, "", "")
+			archived := "Task done: " + previous
+			// A long hand-edited task must not block the switch: the journal keeps its start.
+			if limit := state.Config.Capture.MaxSelectionBytes; limit > 0 && int64(len(archived)) > limit {
+				archived = strings.ToValidUTF8(archived[:limit], "")
+			}
+			request, err := buildCaptureRequest(state, archived, false, false, "", "")
 			if err != nil {
 				return err
 			}
@@ -1003,6 +1010,25 @@ func digestStores(state coreState) ([]digest.Store, error) {
 		}
 	}
 	return result, nil
+}
+
+// existingStoreID keeps a project on the store it already has. Its ID is derived from the
+// origin remote, else the git directory, else the path, so `git init` or adding an origin
+// would otherwise move it to a new, empty store and the notes would look lost.
+func existingStoreID(stateDir string, resolved project.Project) string {
+	exists := func(id string) bool {
+		info, err := os.Stat(filepath.Join(stateDir, "store", "projects", id))
+		return err == nil && info.IsDir()
+	}
+	if exists(resolved.ID) {
+		return resolved.ID
+	}
+	for _, id := range resolved.LegacyIDs {
+		if exists(id) {
+			return id
+		}
+	}
+	return resolved.ID
 }
 
 // parseFlags parses a subcommand's flags and returns the exit code to use when
@@ -1351,6 +1377,7 @@ func loadCore(projectRoot, cwd, requestedMode string, getenv func(string) string
 	if err != nil {
 		return coreState{}, &commandError{3, err}
 	}
+	resolved.ID = existingStoreID(stateDir, resolved)
 	// The storage mode comes from the user only: --storage, or storage.project_mode
 	// in their own config. A repository cannot vote — see project.overrideConfig.
 	layout, err := storage.Resolve(stateDir, resolved.Root, resolved.ID, cfg, requestedMode)

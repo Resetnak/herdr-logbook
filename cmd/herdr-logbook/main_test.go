@@ -1596,3 +1596,28 @@ func TestSubcommandHelpExitsZero(t *testing.T) {
 		}
 	}
 }
+
+// `git init` and then `git remote add origin` change the project's identity; the notes
+// already stored under the old one must stay with the project.
+func TestTheStoreFollowsTheProjectWhenItGainsGitAndAnOrigin(t *testing.T) {
+	repo := t.TempDir()
+	env := map[string]string{"HERDR_PLUGIN_STATE_DIR": t.TempDir(), "HERDR_PLUGIN_CONFIG_DIR": t.TempDir()}
+	getenv := func(key string) string { return env[key] }
+	logbook := func(args ...string) (int, string) {
+		var stdout, stderr bytes.Buffer
+		code := run(args, getenv, strings.NewReader(""), &stdout, &stderr)
+		return code, stdout.String() + stderr.String()
+	}
+
+	if code, out := logbook("now", "--project-root", repo, "Ship the importer"); code != 0 {
+		t.Fatalf("now: %d %s", code, out)
+	}
+	gitCommand(t, repo, "init", "-q")
+	if _, out := logbook("now", "--project-root", repo); !strings.Contains(out, "Ship the importer") {
+		t.Fatalf("after git init the task is gone: %s", out)
+	}
+	gitCommand(t, repo, "remote", "add", "origin", "git@github.com:me/repo.git")
+	if _, out := logbook("now", "--project-root", repo); !strings.Contains(out, "Ship the importer") {
+		t.Fatalf("after adding origin the task is gone: %s", out)
+	}
+}

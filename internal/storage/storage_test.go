@@ -61,6 +61,23 @@ func TestResolveRepoStorageRejectsSymlinkEscape(t *testing.T) {
 	}
 }
 
+// A symlinked inbox/notes/decisions folder inside the repo store is refused: captures would
+// land outside the store.
+func TestResolveRepoStorageRejectsSymlinkedFolders(t *testing.T) {
+	repo := t.TempDir()
+	outside := t.TempDir()
+	store := filepath.Join(repo, ".herdr", "logbook")
+	if err := os.MkdirAll(store, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(store, "inbox")); err != nil {
+		t.Skipf("symlink unavailable: %v", err)
+	}
+	if _, err := Resolve(t.TempDir(), repo, "p_abc", config.Default(), "repo"); err == nil || !strings.Contains(err.Error(), "not a plain directory") {
+		t.Fatalf("Resolve() symlinked inbox error = %v", err)
+	}
+}
+
 func TestInitializeCreatesScaffoldAndPreservesNonEmptyNow(t *testing.T) {
 	layout, err := Resolve(t.TempDir(), t.TempDir(), "p_abc", config.Default(), "central")
 	if err != nil {
