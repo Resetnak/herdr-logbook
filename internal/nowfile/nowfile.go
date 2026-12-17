@@ -44,7 +44,9 @@ func CurrentTask(content string) string {
 	if task == placeholder {
 		return ""
 	}
-	return task
+	// now.md is hand-edited too. A stray escape sequence would reach the terminal through
+	// `now`, and capture refuses control characters, which blocked every task switch.
+	return md.StripTerminalControl(task)
 }
 
 // StartedAt returns when the current task was set, read from the marker

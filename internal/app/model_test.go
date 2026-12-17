@@ -1809,6 +1809,36 @@ func TestHubTwoPaneKeyHidesTheNotesColumn(t *testing.T) {
 	}
 }
 
+// The dialog names one note; a search refresh that reorders the list while it is open must
+// not make "y" delete whatever now sits at the same row.
+func TestHubDeleteRemovesTheNoteTheDialogNamed(t *testing.T) {
+	deleted := ""
+	plan := Note{Path: "/store/notes/alpha-plan.md", Title: "alpha plan", Type: NoteProjectNote, Content: "# alpha plan"}
+	alpha := Note{Path: "/store/notes/alpha.md", Title: "alpha", Type: NoteProjectNote, Content: "# alpha"}
+	model := NewHub([]Note{plan, alpha}, "api", "main", "central").
+		WithDelete(func(got Note) (string, []Note, error) {
+			deleted = got.Path
+			return got.Path, nil, nil
+		}).WithView("project")
+
+	model, _ = updateHub(model, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'x'}})
+	confirmed, ok := model.selectedNote()
+	if !ok || !model.confirmingDelete {
+		t.Fatal("x did not open the dialog")
+	}
+	// The list reorders under the dialog (a refresh landed): another note is now selected.
+	model.notes = []Note{model.notes[1], model.notes[0]}
+
+	model, cmd := updateHub(model, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'y'}})
+	if cmd == nil {
+		t.Fatal("confirm produced no delete command")
+	}
+	updateHub(model, cmd())
+	if deleted != confirmed.Path {
+		t.Fatalf("confirmed %q but deleted %q", confirmed.Path, deleted)
+	}
+}
+
 func TestHubDeleteConfirmsThenRemoves(t *testing.T) {
 	deleted := ""
 	note := Note{Path: "/store/notes/cache.md", Title: "Cache", Type: NoteProjectNote, Content: "# Cache"}

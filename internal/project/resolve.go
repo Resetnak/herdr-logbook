@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -39,6 +40,10 @@ type Project struct {
 	Roots       []string `toml:"roots" json:"roots"`
 	Branch      string   `toml:"-" json:"branch,omitempty"`
 	Fingerprint string   `toml:"-" json:"remote_fingerprint,omitempty"`
+	// LegacyIDs are the IDs this project had before it gained a git repository or an origin
+	// remote (path, then git-common). The caller keeps using an existing store under one of
+	// them, so `git init` or `git remote add origin` doesn't leave the notes behind.
+	LegacyIDs []string `toml:"-" json:"-"`
 }
 
 // overrideConfig is the repository-side .herdr-logbook.toml. It arrives with
@@ -103,7 +108,12 @@ func Resolve(options ResolveOptions) (Project, error) {
 		}
 	}
 
-	project := Project{Root: root, Roots: []string{root}, Name: filepath.Base(root)}
+	// The folder name comes from wherever the repo was unpacked: escapes in it would reach the
+	// status bar, the digest and `search` output.
+	project := Project{Root: root, Roots: []string{root}, Name: displayName(filepath.Base(root))}
+	if project.Name == "" {
+		project.Name = filepath.Base(root)
+	}
 	if name := displayName(override.DisplayName); name != "" {
 		project.Name = name
 	}
@@ -138,6 +148,20 @@ func Resolve(options ResolveOptions) (Project, error) {
 		project.Fingerprint = identity
 	}
 	project.ID = StableID(identity)
+	if override.ProjectID == "" {
+		if gitRoot != "" {
+			if commonDir, err := gitValue(runner, gitRoot, "rev-parse", "--git-common-dir"); err == nil {
+				if !filepath.IsAbs(commonDir) {
+					commonDir = filepath.Join(gitRoot, commonDir)
+				}
+				if commonDir, err = canonicalPath(commonDir); err == nil {
+					project.LegacyIDs = append(project.LegacyIDs, StableID("git-common:"+commonDir))
+				}
+			}
+		}
+		project.LegacyIDs = append(project.LegacyIDs, StableID("path:"+root))
+		project.LegacyIDs = slices.DeleteFunc(project.LegacyIDs, func(id string) bool { return id == project.ID })
+	}
 	if gitRoot != "" {
 		project.Branch, _ = gitValue(runner, gitRoot, "rev-parse", "--abbrev-ref", "HEAD")
 		// A detached HEAD answers the literal "HEAD", which is not a branch.

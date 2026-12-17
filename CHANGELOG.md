@@ -4,6 +4,20 @@ All notable changes will be documented here. The project has not published a sta
 
 ## Unreleased
 
+- Deleting from the Hub removes the note the dialog named. A search refresh that
+  reordered the list while the dialog was open made `y` delete whichever note
+  then sat at the same row.
+- Adding git or an `origin` remote no longer moves a project to a new, empty
+  store. The project keeps the store it already has, so its notes and current
+  task stay.
+- In repo storage, a symlinked `inbox`, `notes` or `decisions` folder is refused
+  instead of followed out of the repository.
+- A hand-edited `now.md` with terminal control characters no longer blocks
+  switching tasks, and `now` no longer prints the raw escapes. A very long task
+  is shortened in the journal instead of blocking the switch.
+- Project names taken from a folder name are cleaned of terminal escapes before
+  they reach the status bar, the digest and `search`.
+
 ## v0.0.14 — 2026-12-18
 
 Both changes come from desai10, who reported issues #24 and #26 and then fixed

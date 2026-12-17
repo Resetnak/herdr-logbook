@@ -323,3 +323,18 @@ func TestResolveFallsBackWhenTheRemoteHasNoHost(t *testing.T) {
 		t.Fatalf("Resolve() ID = %q", got.ID)
 	}
 }
+
+// A folder name from an untrusted archive can't carry escapes into the UI.
+func TestResolveCleansAFolderNameUsedAsTheProjectName(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "evil\x1b]0;pwned\x07")
+	if err := os.MkdirAll(root, 0o700); err != nil {
+		t.Skipf("cannot create such a folder here: %v", err)
+	}
+	p, err := Resolve(ResolveOptions{ExplicitRoot: root})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.ContainsAny(p.Name, "\x1b\x07") || p.Name == "" {
+		t.Fatalf("Name = %q", p.Name)
+	}
+}

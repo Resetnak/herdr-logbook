@@ -201,3 +201,11 @@ func TestSetCurrentTaskNormalizesCRLF(t *testing.T) {
 		t.Fatalf("unexpected task: %q", task)
 	}
 }
+
+// A hand-edited now.md can carry escapes: they never reach the terminal or the journal.
+func TestCurrentTaskStripsTerminalControl(t *testing.T) {
+	got := CurrentTask("# Now\n\n## Current task\n\nShip \x1b]0;pwned\x07the fix\n")
+	if strings.ContainsAny(got, "\x1b\x07") || !strings.Contains(got, "Ship") || !strings.Contains(got, "the fix") {
+		t.Fatalf("CurrentTask() = %q", got)
+	}
+}

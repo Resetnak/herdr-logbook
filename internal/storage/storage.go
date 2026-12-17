@@ -75,6 +75,15 @@ func Resolve(stateDir, projectRoot, projectID string, cfg config.Config, mode st
 	if mode == "central" {
 		layout.ProjectFile = filepath.Join(root, "project.toml")
 	}
+	if mode == "repo" {
+		// The repo is someone else's content: a cloned `inbox -> ../../outside` would make every
+		// capture write outside the store, where the Hub never shows it.
+		for _, dir := range []string{layout.Inbox, layout.Notes, layout.Decisions} {
+			if info, err := os.Lstat(dir); err == nil && !info.Mode().IsDir() {
+				return Layout{}, fmt.Errorf("repository storage folder %q is not a plain directory", dir)
+			}
+		}
+	}
 	return layout, nil
 }
 
